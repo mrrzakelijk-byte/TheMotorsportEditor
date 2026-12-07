@@ -23,3 +23,5 @@ Edition IV: full-width model selector, architectural studio, Source Sans 3, fami
 Edition V: dark graphite design, clearer model selector, live estimated base price and modification budget. Asking-price references from December 2026 are rounded and not a live valuation; option costs are illustrative. See the price dialog for sources. All six cars and Edition IV audio retained.
 
 Edition VI: robust indexed-mesh bounds and outlier triangle filtering, wrapper-based centering, viewport-aware camera fitting and reset on model switch; saved input validation, factory reset of material mappings, original tyre textures, and browser smoke checks before deployment.
+
+Edition VII: compact dark cockpit, Barlow typography, live estimate at top and bottom, no outbound navigation in the configurator, local attribution, showroom photo export and indexed geometry normalization. Prices and sounds are simulations; unsupported material operations are not offered as active controls.

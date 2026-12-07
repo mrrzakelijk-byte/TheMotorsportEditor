@@ -18,6 +18,13 @@ fi
 if curl --fail --location --retry 1 --connect-timeout 10 --max-time 30 -A 'TheMotorsportEditor/1.0 (public portfolio reference)' https://upload.wikimedia.org/wikipedia/commons/3/3e/S14.ogg -o "$work/s14.ogg"; then
   if command -v ffmpeg >/dev/null; then ffmpeg -hide_banner -loglevel error -i "$work/s14.ogg" -codec:a libmp3lame -b:a 160k _site/audio/s14.mp3 || true; fi
 fi
+# Locally hosted open-licensed Barlow (motorsport-inspired).
+fontdir2="$work/barlow"; mkdir -p "$fontdir2"
+if npm pack @fontsource/barlow@5 --pack-destination "$fontdir2" >/dev/null; then
+ tar -xzf "$fontdir2/"*.tgz -C "$fontdir2"
+ for weight in 400 500 600 700; do cp "$fontdir2/package/files/barlow-latin-$weight-normal.woff2" "_site/fonts/barlow-$weight.woff2" || true; done
+ cp "$fontdir2/package/LICENSE" _site/fonts/BARLOW-LICENSE.txt || true
+fi
 fetch() { local name="$1" url="$2"; if [[ -f "models/$name.glb" ]]; then cp "models/$name.glb" "_site/models/$name.glb"; else curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 "$url" -o "_site/models/$name.glb"; fi; }
 fetch m4 https://raw.githubusercontent.com/lukaizj/car-mod-saas/main/public/models/bmw-m4.optimized.glb
 if [[ ! -f models/m4.glb ]]; then echo '9379539798ba1a3d79ebe52d52469778af6334e8261e834536d5cd4726c720a5  _site/models/m4.glb' | sha256sum -c -; fi

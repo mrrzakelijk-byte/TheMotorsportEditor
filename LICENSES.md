@@ -21,3 +21,5 @@ Modified derivatives sourced from https://github.com/supercar3d/supercar_3D_asss
 
 ## Typography and engine reference
 Source Sans 3 by Adobe, SIL OFL 1.1, from @fontsource-variable/source-sans-3. S14.ogg, Johannes Maximilian, https://commons.wikimedia.org/wiki/File:S14.ogg, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/. MP3 transcode (format change only) distributed under CC BY-SA 4.0. The engine synthesizer is original code; other references are links only.
+
+Barlow by Jeremy Tribby, SIL Open Font License 1.1; self-hosted from @fontsource/barlow.

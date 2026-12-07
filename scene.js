@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {normalizeCar, fitCarView} from './car-layout.js';
+import {normalizeCar, fitCarView} from './car-layout.js?v=7';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
@@ -57,13 +57,13 @@ rig=new T.Group();scene.add(rig);
   });
 }
 function setCamera(mode,immediate=false){if(!carBounds)return;const dirs={hero:[1,.27,1.18],front:[0,.20,1],side:[1,.14,0],rear:[0,.20,-1],wheel:[1,.22,1]};if(!dirs[mode])return;viewMode=mode;controls.autoRotate=false;document.getElementById('rotate').setAttribute('aria-pressed','false');const v=fitCarView(carBounds,camera,dirs[mode],mode);controls.minDistance=mode==='wheel'?1.0:2.7;controls.maxDistance=Math.max(16,v.position.distanceTo(v.target)*2.1);if(immediate){desired=null;desiredTarget=null;camera.position.copy(v.position);controls.target.copy(v.target);controls.update()}else{desired=v.position;desiredTarget=v.target}}
-window.studio.debug=()=>{if(!carBounds||!active)return null;const c=carBounds.getCenter(new T.Vector3()),s=carBounds.getSize(new T.Vector3());camera.updateMatrixWorld(true);const corners=[];for(const x of [carBounds.min.x,carBounds.max.x])for(const y of [carBounds.min.y,carBounds.max.y])for(const z of [carBounds.min.z,carBounds.max.z])corners.push(new T.Vector3(x,y,z).project(camera).toArray());return {center:c.toArray(),size:s.toArray(),corners,view:viewMode,model:active.userData.modelId,culled:active.userData.culled||0,camera:camera.position.toArray()}};
+window.studio.debug=()=>{if(!carBounds||!active)return null;const actual=active.userData.actualBounds||carBounds,c=actual.getCenter(new T.Vector3()),s=actual.getSize(new T.Vector3());camera.updateMatrixWorld(true);const corners=[];for(const x of [carBounds.min.x,carBounds.max.x])for(const y of [carBounds.min.y,carBounds.max.y])for(const z of [carBounds.min.z,carBounds.max.z])corners.push(new T.Vector3(x,y,z).project(camera).toArray());return {center:c.toArray(),size:s.toArray(),corners,view:viewMode,model:active.userData.modelId,culled:active.userData.culled||0,camera:camera.position.toArray()}};
 function release(obj){const geometries=new Set(),mats=new Set(),textures=new Set();obj.traverse(n=>{if(n.isMesh){geometries.add(n.geometry);(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>{if(m){mats.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v)}})}});geometries.forEach(g=>g?.dispose());mats.forEach(m=>m.dispose());textures.forEach(t=>{if(![...tyreTextures.values()].includes(t))t.dispose()})}
 function publish(){api.capabilities({ready:true,paint:groups.paint.length>0,rim:groups.rim.length>0,glass:groups.glass.length>0,lights:groups.lights.length>0,tire:groups.tire.length>0,brake:groups.brake.length>0,materials:materials.map((m,i)=>m.name||'Material '+(i+1))})}
 function scan(obj,model){
   materials=[];groups={paint:[],rim:[],glass:[],lights:[],tire:[],brake:[]};original=new Map();
   const found=new Set();
-  obj.traverse(n=>{if(!n.isMesh)return;n.castShadow=true;n.receiveShadow=true;
+  obj.traverse(n=>{if(!n.isMesh||!n.visible)return;n.castShadow=true;n.receiveShadow=true;
     const lineage=[n.name,n.parent?.name,n.parent?.parent?.name].filter(Boolean).join(' ').toLowerCase();
     if(model.id==='csl'&&/object_?4(?:\b|\d|_|\.)|wheels_enkeif|m4xnme_wheels/.test(lineage)){
       const classify=m=>{if(/object_?4(?:\b|\d|_|\.)/.test(lineage)&&!/silver|rim|disc|brake|caliper/.test(m.name.toLowerCase())){const c=m.clone();c.name='TME_CSL_TYRE';return c}
@@ -117,7 +117,7 @@ async function load(m){
   for(const url of urls){try{
     const gltf=await loader.loadAsync(url,e=>{if(token===seq&&e.total>0)api.status('Loading '+m.name+' · '+Math.round(e.loaded/e.total*100)+'%')});
     if(token!==seq){release(gltf.scene);clearTimeout(timeout);return}
-    const normalized=normalizeCar(gltf.scene);const obj=normalized.object;obj.userData.modelId=m.id;obj.userData.culled=normalized.culled;rig.add(obj);active=obj;carBounds=normalized.bounds;setCamera('hero',true);scan(obj,m);apply(api.get().state);console.info('Car normalized',m.id,JSON.stringify(window.studio.debug()));clearTimeout(timeout);api.status('Live 3D · '+m.code+' / '+m.name,true);return;
+    const normalized=normalizeCar(gltf.scene);const obj=normalized.object;obj.userData.modelId=m.id;obj.userData.culled=normalized.culled;obj.userData.actualBounds=normalized.bounds;rig.add(obj);active=obj;carBounds=normalized.bounds;setCamera('hero',true);scan(obj,m);apply(api.get().state);console.info('Car normalized',m.id,JSON.stringify(window.studio.debug()));clearTimeout(timeout);api.status('Live 3D · '+m.code+' / '+m.name,true);return;
   }catch(error){if(token!==seq){clearTimeout(timeout);return}console.info('Model source unavailable:',url,error.message);if(active){rig.remove(active);release(active);active=null}}}
   clearTimeout(timeout);if(token===seq)api.status('3D model unavailable. Deploy using GitHub Actions to host the models locally.');
 }
@@ -125,6 +125,7 @@ try{
   init();
   window.addEventListener('studio:update',e=>{const {state,model,modelChange}=e.detail;if(modelChange)load(model);apply(state)});
   window.addEventListener('studio:view',e=>setCamera(e.detail));
+  window.addEventListener('studio:capture',()=>{if(!active)return;renderer.render(scene,camera);renderer.domElement.toBlob(blob=>{if(!blob)return;const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='BMW-'+active.userData.modelId+'-studio.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),1500)},'image/png')});
   window.addEventListener('studio:rotate',e=>{if(!carBounds)return;if(e.detail){setCamera('hero',true);controls.autoRotate=true;document.getElementById('rotate').setAttribute('aria-pressed','true')}else controls.autoRotate=false});
   window.addEventListener('studio:pick',e=>{pickPart=Object.hasOwn(groups,e.detail)?e.detail:null;renderer.domElement.style.cursor=pickPart?'crosshair':'';controls.autoRotate=false;document.getElementById('rotate').setAttribute('aria-pressed','false');api.pickStatus(pickPart?'Click the '+pickPart+' surface on the car':'Selection cancelled',!!pickPart)});
   window.addEventListener('studio:material',e=>{const {part,index}=e.detail||{},m=materials[index];if(m&&Object.hasOwn(groups,part)){for(const old of groups[part]){const o=original.get(old);if(o){if(o.color&&old.color)old.color.copy(o.color);for(const k of ['roughness','metalness','normalMap','map','opacity','transparent','emissiveIntensity'])if(o[k]!==undefined)old[k]=o[k];if(o.emissive&&old.emissive)old.emissive.copy(o.emissive);if(o.normalScale&&old.normalScale)old.normalScale.copy(o.normalScale);old.needsUpdate=true}}for(const key of Object.keys(groups))if(key!==part)groups[key]=groups[key].filter(x=>x!==m);groups[part]=[m];publish();apply(api.get().state)}});

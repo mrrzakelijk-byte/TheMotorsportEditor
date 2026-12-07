@@ -20,6 +20,12 @@ jobs:
           node-version: '22'
       - name: Fetch and verify local 3D assets
         run: bash scripts/prepare-pages.sh
+      - name: Browser regression tests
+        timeout-minutes: 10
+        run: |
+          npm install --no-save --no-package-lock playwright-core@1.51.1
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          node scripts/browser-qa.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
