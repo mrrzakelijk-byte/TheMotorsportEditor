@@ -27,3 +27,5 @@ Edition VI: robust indexed-mesh bounds and outlier triangle filtering, wrapper-b
 Edition VII: compact dark cockpit, Barlow typography, live estimate at top and bottom, no outbound navigation in the configurator, local attribution, showroom photo export and indexed geometry normalization. Prices and sounds are simulations; unsupported material operations are not offered as active controls.
 
 Edition VIII: original favicon, virtual country-inspired plates with live 3D bumper placement, text sanitization and saved build support. Full-height desktop workspace, grouped tuning controls and mobile workspace tabs. Actual plate placement is approximate, based on model geometry, not an OEM mounting measurement.
+
+Edition IX: compact fixed-height layout, single live budget, factory-look preview without modifying the saved build, clean showroom mode, camera selection feedback, shift-light indicator, photo feedback and keyboard shortcuts (Space rev, L light studio, P photo). Internal option scrolling is retained as a fallback for unusually small viewports and text zoom.
