@@ -9,26 +9,29 @@ const api=window.studio, el=document.getElementById('viewport'), loader=new GLTF
 const draco=new DRACOLoader();
 draco.setDecoderPath(new URL('./vendor/three/examples/jsm/libs/draco/gltf/',location.href).href);
 loader.setDRACOLoader(draco);
-let renderer,scene,camera,controls,rig,floor,platform,active,desired,desiredTarget,pickPart=null,seq=0,materials=[],groups={},original=new Map();
+let renderer,scene,camera,controls,rig,floor,platform,active,desired,desiredTarget,studioWall,lightRings=[],pickPart=null,seq=0,materials=[],groups={},original=new Map();
 function init(){
   renderer=new T.WebGLRenderer({antialias:true,alpha:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));
   renderer.toneMapping=T.ACESFilmicToneMapping; renderer.toneMappingExposure=1.1;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
   el.append(renderer.domElement);scene=new T.Scene();
-  camera=new T.PerspectiveCamera(33,1,.05,60);camera.position.set(6.7,2.0,6.5);
+  camera=new T.PerspectiveCamera(33,1,.05,60);camera.position.set(6.4,1.85,7.1);
   controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,.72,0);controls.minDistance=3.4;controls.maxDistance=14;controls.maxPolarAngle=Math.PI/2-.035;controls.enablePan=false;controls.autoRotateSpeed=.65;controls.update();
   const pm=new T.PMREMGenerator(renderer),room=new RoomEnvironment(),base=pm.fromScene(room,.05);
   scene.environment=base.texture;room.dispose();
   const hdrUrls=['./environment/studio.hdr','https://raw.githubusercontent.com/AshishB2000/bmw-m4-csl-configurator/main/public/hdr/studio_small_09_2k.hdr'];
   (async()=>{for(const url of hdrUrls){try{const hdr=await new RGBELoader().loadAsync(url);const target=pm.fromEquirectangular(hdr);hdr.dispose();scene.environment=target.texture;base.dispose();break}catch(e){console.info('Studio HDR unavailable',url)}}pm.dispose()})();
-  scene.add(new T.HemisphereLight(0xf6f7ff,0x7d7e82,1.05));
-  const key=new T.DirectionalLight(0xf4f5ff,2.4);key.position.set(3,7,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.1,far:20});key.shadow.normalBias=.035;scene.add(key);
+  scene.add(new T.HemisphereLight(0xf7f7ff,0x7c8085,.82));
+  const key=new T.DirectionalLight(0xf9f8f4,2.05);key.position.set(3,7,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.1,far:20});key.shadow.normalBias=.014;key.shadow.bias=-.0002;key.shadow.radius=4;scene.add(key);
   for(const p of [[-5,3,-4],[0,4,-5]]){const light=new T.DirectionalLight(0xdce9ff,1.2);light.position.set(...p);scene.add(light)}
-  floor=new T.Mesh(new T.PlaneGeometry(60,60),new T.MeshStandardMaterial({color:0x1b1c21,roughness:.72,metalness:.22}));floor.rotation.x=-Math.PI/2;floor.position.y=-.17;floor.receiveShadow=true;scene.add(floor);
-  platform=new T.Mesh(new T.CylinderGeometry(3.35,3.45,.14,128),new T.MeshStandardMaterial({color:0x33363c,roughness:.42,metalness:.45}));platform.position.y=-.075;platform.receiveShadow=true;scene.add(platform);
-  const ring=new T.Mesh(new T.TorusGeometry(3.29,.009,8,128),new T.MeshStandardMaterial({color:0x8491a4,metalness:.65,roughness:.32}));ring.rotation.x=-Math.PI/2;ring.position.y=.003;scene.add(ring);
-  rig=new T.Group();scene.add(rig);
+  floor=new T.Mesh(new T.PlaneGeometry(60,60),new T.MeshStandardMaterial({color:0x1b1c21,roughness:.72,metalness:.22}));floor.rotation.x=-Math.PI/2;floor.position.y=-.23;floor.receiveShadow=true;scene.add(floor);
+  platform=new T.Mesh(new T.CylinderGeometry(3.32,3.36,.2,160),new T.MeshStandardMaterial({color:0x33363c,roughness:.42,metalness:.45}));platform.position.y=-.105;platform.receiveShadow=true;scene.add(platform);
+  const ring=new T.Mesh(new T.TorusGeometry(3.29,.009,8,128),new T.MeshStandardMaterial({color:0x8491a4,metalness:.65,roughness:.32}));ring.rotation.x=-Math.PI/2;ring.position.y=.003;scene.add(ring);lightRings.push(ring);
+  studioWall=new T.Mesh(new T.CylinderGeometry(17,17,15,96,1,true),new T.MeshStandardMaterial({color:0xbec4cb,roughness:.92,metalness:0,side:T.BackSide}));studioWall.position.y=7.1;scene.add(studioWall);
+const edge=new T.Mesh(new T.CylinderGeometry(3.36,3.38,.035,160),new T.MeshStandardMaterial({color:0x15181c,roughness:.42,metalness:.75}));edge.position.y=-.18;scene.add(edge);
+const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;const sc=shadowCanvas.getContext('2d'),gr=sc.createRadialGradient(64,64,10,64,64,64);gr.addColorStop(0,'rgba(0,0,0,.42)');gr.addColorStop(.55,'rgba(0,0,0,.23)');gr.addColorStop(1,'rgba(0,0,0,0)');sc.fillStyle=gr;sc.fillRect(0,0,128,128);const contact=new T.Mesh(new T.PlaneGeometry(3.3,5.6),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false,opacity:.8}));contact.rotation.x=-Math.PI/2;contact.position.y=.005;scene.add(contact);
+rig=new T.Group();scene.add(rig);
   const resize=()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.fov=w/h<1?48:33;camera.updateProjectionMatrix();renderer.setSize(w,h,false)};
   new ResizeObserver(resize).observe(el);resize();
   renderer.setAnimationLoop(()=>{if(desired){camera.position.lerp(desired,.08);if(camera.position.distanceTo(desired)<.02)desired=null}if(desiredTarget){controls.target.lerp(desiredTarget,.1);if(controls.target.distanceTo(desiredTarget)<.012)desiredTarget=null}controls.update();renderer.render(scene,camera)});
@@ -87,8 +90,8 @@ function tyreNormal(kind){
 }
 function apply(s){
   if(!floor)return;const light=s.lighting==='Light';
-  floor.material.color.set(light?0xd9dce0:0x1b1c21);platform.material.color.set(light?0xbfc3c8:0x33363c);
-  scene.environmentIntensity=light?1.15:.95;renderer.toneMappingExposure=light?1.12:1.04;
+  floor.material.color.set(light?0xc6cbd0:0x171b21);platform.material.color.set(light?0xa9afb5:0x343b44);platform.material.roughness=light?.34:.27;studioWall?.material.color.set(light?0xcfd4d9:0x1d222a);lightRings.forEach(r=>r.material.color.set(light?0xe9ebed:0x9babbc));
+  scene.environmentIntensity=light?1.10:1.30;renderer.toneMappingExposure=light?1.03:.91;
   for(const m of groups.paint||[]){m.color?.set(s.paint);m.map=null;m.roughness=({Metallic:.24,Gloss:.13,Matte:.82,Satin:.48})[s.finish]??.24;m.metalness=s.finish==='Metallic'?.65:.27;if('clearcoat'in m){m.clearcoat=s.finish==='Matte'?.05:.9;m.clearcoatRoughness=s.finish==='Satin'?.4:.13}m.needsUpdate=true}
   for(const m of groups.rim||[]){m.color?.set(({Silver:0xaeb6bf,Graphite:0x555c65,Black:0x17191e,Bronze:0xad8b59})[s.rim]||0xaeb6bf);m.roughness=.28;m.metalness=.8;m.needsUpdate=true}
   for(const m of groups.tire||[]){const o=original.get(m);if(o.color&&m.color)m.color.copy(o.color).lerp(new T.Color(s.tire==='Track'?0x141414:s.tire==='Sport'?0x202020:0x303030),.65);m.roughness=({Road:.96,Sport:.8,Track:.62})[s.tire]??.96;m.metalness=0;m.normalMap=tyreNormal(s.tire||'Road');if(m.normalScale)m.normalScale.set(.65,.65);m.needsUpdate=true}
@@ -114,7 +117,7 @@ async function load(m){
 try{
   init();
   window.addEventListener('studio:update',e=>{const {state,model,modelChange}=e.detail;if(modelChange)load(model);apply(state)});
-  window.addEventListener('studio:view',e=>{const v={front:[3.8,1.85,7.1],side:[8,1.9,0],rear:[-3.8,1.85,-7.1],wheel:[3.6,1.12,2.65]}[e.detail];if(v){controls.autoRotate=false;document.getElementById('rotate').setAttribute('aria-pressed','false');desired=new T.Vector3(...v);desiredTarget=e.detail==='wheel'?new T.Vector3(.85,.42,1.38):new T.Vector3(0,.72,0);controls.minDistance=e.detail==='wheel'?1.5:3.4}});
+  window.addEventListener('studio:view',e=>{const v={front:[3.8,1.85,7.1],side:[8,1.9,0],rear:[-3.8,1.85,-7.1],wheel:[3.6,1.12,2.65],hero:[6.4,1.85,7.1]}[e.detail];if(v){controls.autoRotate=false;document.getElementById('rotate').setAttribute('aria-pressed','false');desired=new T.Vector3(...v);desiredTarget=e.detail==='wheel'?new T.Vector3(.85,.42,1.38):new T.Vector3(0,.72,0);controls.minDistance=e.detail==='wheel'?1.5:3.4}});
   window.addEventListener('studio:rotate',e=>controls.autoRotate=e.detail);
   window.addEventListener('studio:pick',e=>{pickPart=Object.hasOwn(groups,e.detail)?e.detail:null;renderer.domElement.style.cursor=pickPart?'crosshair':'';controls.autoRotate=false;document.getElementById('rotate').setAttribute('aria-pressed','false');api.pickStatus(pickPart?'Click the '+pickPart+' surface on the car':'Selection cancelled',!!pickPart)});
   window.addEventListener('studio:material',e=>{const {part,index}=e.detail||{},m=materials[index];if(m&&Object.hasOwn(groups,part)){for(const old of groups[part]){const o=original.get(old);if(o){if(o.color&&old.color)old.color.copy(o.color);for(const k of ['roughness','metalness','normalMap','map','opacity','transparent','emissiveIntensity'])if(o[k]!==undefined)old[k]=o[k];if(o.emissive&&old.emissive)old.emissive.copy(o.emissive);if(o.normalScale&&old.normalScale)old.normalScale.copy(o.normalScale);old.needsUpdate=true}}for(const key of Object.keys(groups))if(key!==part)groups[key]=groups[key].filter(x=>x!==m);groups[part]=[m];publish();apply(api.get().state)}});

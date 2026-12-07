@@ -2,13 +2,22 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf _site
-mkdir -p _site/models _site/vendor/three _site/environment
-cp index.html app.js scene.js style.css LICENSES.md .nojekyll _site/
+mkdir -p _site/models _site/vendor/three _site/environment _site/fonts _site/audio
+cp index.html app.js scene.js engine-audio.js style.css LICENSES.md .nojekyll _site/
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 npm pack three@0.169.0 --pack-destination "$work" >/dev/null
 tar -xzf "$work/three-0.169.0.tgz" -C "$work"
 cp -r "$work/package/build" "$work/package/examples" "$work/package/LICENSE" _site/vendor/three/
+fontdir="$work/font"; mkdir -p "$fontdir"
+if npm pack @fontsource-variable/source-sans-3@5 --pack-destination "$fontdir" >/dev/null; then
+  tar -xzf "$fontdir/"*.tgz -C "$fontdir"
+  cp "$fontdir/package/files/source-sans-3-latin-wght-normal.woff2" _site/fonts/source-sans-3.woff2 || true
+  cp "$fontdir/package/LICENSE" _site/fonts/LICENSE.txt || true
+fi
+if curl --fail --location --retry 1 --connect-timeout 10 --max-time 30 -A 'TheMotorsportEditor/1.0 (public portfolio reference)' https://upload.wikimedia.org/wikipedia/commons/3/3e/S14.ogg -o "$work/s14.ogg"; then
+  if command -v ffmpeg >/dev/null; then ffmpeg -hide_banner -loglevel error -i "$work/s14.ogg" -codec:a libmp3lame -b:a 160k _site/audio/s14.mp3 || true; fi
+fi
 fetch() { local name="$1" url="$2"; if [[ -f "models/$name.glb" ]]; then cp "models/$name.glb" "_site/models/$name.glb"; else curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 "$url" -o "_site/models/$name.glb"; fi; }
 fetch m4 https://raw.githubusercontent.com/lukaizj/car-mod-saas/main/public/models/bmw-m4.optimized.glb
 if [[ ! -f models/m4.glb ]]; then echo '9379539798ba1a3d79ebe52d52469778af6334e8261e834536d5cd4726c720a5  _site/models/m4.glb' | sha256sum -c -; fi
@@ -31,3 +40,5 @@ p=root/'index.html'; s=p.read_text(); s=s.replace('https://cdn.jsdelivr.net/npm/
 PY
 node --check _site/app.js
 node --input-type=module --check < _site/scene.js
+
+node --check _site/engine-audio.js

@@ -17,3 +17,5 @@ The live 3D rendering and deployment have not yet been verified. GitHub Actions 
 Six model choices. Tyre tread/compound and caliper finishes are material-level visual simulations, not actual geometry swaps. Controls without a matching material are disabled; use the manual material picker if the model has suitable separately named materials. The interface uses an available system sans-serif rather than BMW's proprietary font. Extra cars use CC BY 4.0 derivatives; see LICENSES.md. Engine and tuning remain estimates/synthesis.
 
 The material picker can also select a surface directly in the 3D viewport. Shared or combined materials may affect multiple parts. The M4's known tyre/body/rim material IDs are explicitly mapped.
+
+Edition IV: full-width model selector, architectural studio, Source Sans 3, family-specific combustion pulse synthesis with tuning/valve/exhaust changes and factory comparison. Real S14 recording offered separately if download succeeds. Other recordings linked for reference only. Simulation is not an authentic dyno recording.
