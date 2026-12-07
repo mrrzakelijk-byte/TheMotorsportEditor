@@ -34,21 +34,33 @@ function init(){
   renderer.setAnimationLoop(()=>{if(desired){camera.position.lerp(desired,.08);if(camera.position.distanceTo(desired)<.02)desired=null}controls.update();renderer.render(scene,camera)});
   controls.addEventListener('start',()=>desired=null);
 }
-function release(obj){const geometries=new Set(),mats=new Set(),textures=new Set();obj.traverse(n=>{if(n.isMesh){geometries.add(n.geometry);(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>{if(m){mats.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v)}})}});geometries.forEach(g=>g?.dispose());mats.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}
-function publish(){api.capabilities({ready:true,paint:groups.paint.length>0,rim:groups.rim.length>0,glass:groups.glass.length>0,lights:groups.lights.length>0,materials:materials.map((m,i)=>m.name||'Material '+(i+1))})}
+function release(obj){const geometries=new Set(),mats=new Set(),textures=new Set();obj.traverse(n=>{if(n.isMesh){geometries.add(n.geometry);(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>{if(m){mats.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v)}})}});geometries.forEach(g=>g?.dispose());mats.forEach(m=>m.dispose());textures.forEach(t=>{if(![...tyreTextures.values()].includes(t))t.dispose()})}
+function publish(){api.capabilities({ready:true,paint:groups.paint.length>0,rim:groups.rim.length>0,glass:groups.glass.length>0,lights:groups.lights.length>0,tire:groups.tire.length>0,brake:groups.brake.length>0,materials:materials.map((m,i)=>m.name||'Material '+(i+1))})}
 function scan(obj,model){
-  materials=[];groups={paint:[],rim:[],glass:[],lights:[]};original=new Map();
+  materials=[];groups={paint:[],rim:[],glass:[],lights:[],tire:[],brake:[]};original=new Map();
   const found=new Set();
   obj.traverse(n=>{if(!n.isMesh)return;n.castShadow=true;n.receiveShadow=true;for(const m of (Array.isArray(n.material)?n.material:[n.material])){
     if(!m||found.has(m))continue;found.add(m);materials.push(m);
     const mat=(m.name||'').toLowerCase(),name=(mat+' '+(n.name||'')).toLowerCase();
-    original.set(m,{color:m.color?.clone(),emissive:m.emissive?.clone(),emissiveIntensity:m.emissiveIntensity});
-    if((/paint|car.?body|body.?colou?r|exterior.?colou?r|bodywork|(^|[^a-z])(body|primary|shell)([^a-z]|$)/.test(mat)||(!mat&&/body|paint|primary/.test(name)))&&!/glass|window|tire|tyre|rim|brake|carbon|interior|light|black.?out/.test(mat))groups.paint.push(m);
+    original.set(m,{color:m.color?.clone(),emissive:m.emissive?.clone(),emissiveIntensity:m.emissiveIntensity,roughness:m.roughness,metalness:m.metalness,normalMap:m.normalMap,normalScale:m.normalScale?.clone(),map:m.map,opacity:m.opacity,transparent:m.transparent});
+    if((/paint|meshesbody\d|body_?col|car.?body|body.?colou?r|exterior.?colou?r|bodywork|(^|[^a-z])(body|primary|shell)([^a-z]|$)/.test(mat)||(!mat&&/body|paint|primary/.test(name)))&&!/glass|window|tire|tyre|rim|brake|carbon|interior|light|black.?out/.test(mat))groups.paint.push(m);
+    else if(/caliper|caliper.?paint|brembo/.test(mat))groups.brake.push(m);
+    else if(/tyre|tire|rubber|pneu|reifen/.test(mat)||(!mat&&/tyre|tire|rubber/.test(name)))groups.tire.push(m);
     else if((/rim|alloy|wheel.?metal|wheel.?color/.test(mat)||/wheel/.test(mat)||(model.id==='csl'&&/silver/.test(mat)&&/wheel/.test(name)))&&!/tire|tyre|rubber|brake|caliper|steer|disc|disk/.test(name))groups.rim.push(m);
     else if(/window|windscreen|windshield|glassclear|glass/.test(mat)&&!/light|lamp|mirror/.test(mat))groups.glass.push(m);
-    else if(/head.?light|head.?lamp|tail.?light|light.?emiss|drl/.test(name)&&!/glass|lens|housing|plastic/.test(mat))groups.lights.push(m);
+    else if(/head.?light|head.?lamp|tail.?light|redlight|led\d|highbeam|runningy|light.?emiss|drl/.test(name)&&!/glass|lens|housing|plastic/.test(mat))groups.lights.push(m);
   }});
   publish();
+}
+const tyreTextures=new Map();
+function tyreNormal(kind){
+  if(tyreTextures.has(kind))return tyreTextures.get(kind);
+  const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+  x.fillStyle='rgb(128,128,255)';x.fillRect(0,0,128,128);
+  const count=kind==='Road'?5:kind==='Sport'?3:1;
+  for(let i=1;i<=count;i++){const p=i*128/(count+1);x.fillStyle='rgb(72,128,237)';x.fillRect(p-3,0,3,128);x.fillStyle='rgb(184,128,237)';x.fillRect(p,0,3,128)}
+  if(kind!=='Track')for(let y=0;y<128;y+=kind==='Road'?20:35){x.strokeStyle='rgb(128,80,240)';x.lineWidth=3;x.beginPath();x.moveTo(0,y);x.lineTo(64,y+12);x.lineTo(128,y);x.stroke()}
+  const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(2,6);t.anisotropy=4;tyreTextures.set(kind,t);return t;
 }
 function apply(s){
   if(!floor)return;const light=s.lighting==='Light';
@@ -56,7 +68,9 @@ function apply(s){
   scene.environmentIntensity=light?1.15:.95;renderer.toneMappingExposure=light?1.12:1.04;
   for(const m of groups.paint||[]){m.color?.set(s.paint);m.roughness=({Metallic:.24,Gloss:.13,Matte:.82,Satin:.48})[s.finish]??.24;m.metalness=s.finish==='Metallic'?.65:.27;if('clearcoat'in m){m.clearcoat=s.finish==='Matte'?.05:.9;m.clearcoatRoughness=s.finish==='Satin'?.4:.13}m.needsUpdate=true}
   for(const m of groups.rim||[]){m.color?.set(({Silver:0xaeb6bf,Graphite:0x555c65,Black:0x17191e,Bronze:0xad8b59})[s.rim]||0xaeb6bf);m.roughness=.28;m.metalness=.8;m.needsUpdate=true}
-  for(const m of groups.glass||[]){const o=original.get(m);if(o.color&&m.color)m.color.copy(o.color).multiplyScalar(1-s.tint*.007);m.needsUpdate=true}
+  for(const m of groups.tire||[]){const o=original.get(m);if(o.color&&m.color)m.color.copy(o.color).lerp(new T.Color(s.tire==='Track'?0x141414:s.tire==='Sport'?0x202020:0x303030),.65);m.roughness=({Road:.96,Sport:.8,Track:.62})[s.tire]??.96;m.metalness=0;m.normalMap=tyreNormal(s.tire||'Road');if(m.normalScale)m.normalScale.set(.65,.65);m.needsUpdate=true}
+  for(const m of groups.brake||[]){const o=original.get(m);if(s.brake==='Factory'){if(o.color&&m.color)m.color.copy(o.color);m.roughness=o.roughness;m.metalness=o.metalness}else{m.color?.set(({Red:0xb51d27,Blue:0x1354ad,Gold:0xc2a457,Black:0x202225})[s.brake]||0x202225);m.roughness=.28;m.metalness=.45}m.needsUpdate=true}
+  for(const m of groups.glass||[]){const o=original.get(m);if(o.color&&m.color)m.color.copy(o.color).multiplyScalar(1-s.tint*.009);if(o.transparent&&typeof o.opacity==='number')m.opacity=Math.min(1,o.opacity+s.tint*.003);m.needsUpdate=true}
   for(const m of groups.lights||[]){const o=original.get(m);if(m.emissive){if(s.light){m.emissive.set(/tail/.test(m.name.toLowerCase())?0xff1523:0xc9dfff);m.emissiveIntensity=1.8}else if(o.emissive){m.emissive.copy(o.emissive);m.emissiveIntensity=o.emissiveIntensity}m.needsUpdate=true}}
 }
 async function load(m){
@@ -77,8 +91,8 @@ async function load(m){
 try{
   init();
   window.addEventListener('studio:update',e=>{const {state,model,modelChange}=e.detail;if(modelChange)load(model);apply(state)});
-  window.addEventListener('studio:view',e=>{const v={front:[3.8,1.85,7.1],side:[8,1.9,0],rear:[-3.8,1.85,-7.1]}[e.detail];if(v){controls.autoRotate=false;document.getElementById('rotate').setAttribute('aria-pressed','false');desired=new T.Vector3(...v)}});
+  window.addEventListener('studio:view',e=>{const v={front:[3.8,1.85,7.1],side:[8,1.9,0],rear:[-3.8,1.85,-7.1],wheel:[3.8,1.05,2.1]}[e.detail];if(v){controls.autoRotate=false;document.getElementById('rotate').setAttribute('aria-pressed','false');desired=new T.Vector3(...v)}});
   window.addEventListener('studio:rotate',e=>controls.autoRotate=e.detail);
-  window.addEventListener('studio:material',e=>{const m=materials[e.detail];if(m){groups.paint=[m];publish();apply(api.get().state)}});
+  window.addEventListener('studio:material',e=>{const {part,index}=e.detail||{},m=materials[index];if(m&&Object.hasOwn(groups,part)){for(const old of groups[part]){const o=original.get(old);if(o){if(o.color&&old.color)old.color.copy(o.color);for(const k of ['roughness','metalness','normalMap','opacity','transparent','emissiveIntensity'])if(o[k]!==undefined)old[k]=o[k];if(o.emissive&&old.emissive)old.emissive.copy(o.emissive);if(o.normalScale&&old.normalScale)old.normalScale.copy(o.normalScale);old.needsUpdate=true}}groups[part]=[m];publish();apply(api.get().state)}});
   load(api.get().model);apply(api.get().state);
 }catch(err){api.status('WebGL unavailable on this device.');console.info('3D initialization unavailable',err.message)}

@@ -12,3 +12,6 @@ The runner downloads Three.js 0.169.0 and the actual GLB assets and a studio HDR
 Paint, rim colour, tint and lights depend on detected materials. Tyre selection is a build-sheet option. Tuning stats/dyno and audio are illustrative simulations. No swappable body kits or authentic recordings. See LICENSES.md. Independent, unofficial project.
 
 The live 3D rendering and deployment have not yet been verified. GitHub Actions logs provide diagnostics.
+
+## Studio refresh
+Six model choices. Tyre tread/compound and caliper finishes are material-level visual simulations, not actual geometry swaps. Controls without a matching material are disabled; use the manual material picker if the model has suitable separately named materials. The interface uses an available system sans-serif rather than BMW's proprietary font. Extra cars use CC BY 4.0 derivatives; see LICENSES.md. Engine and tuning remain estimates/synthesis.

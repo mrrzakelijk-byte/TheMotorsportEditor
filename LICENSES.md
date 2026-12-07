@@ -12,3 +12,9 @@
 - BMW, M3, M4, CSL and associated trademarks belong to their owners. Unofficial independent concept, not affiliated with BMW AG.
 
 The workflow retrieves GLB files and the HDRI at deployment. Model credits are based on upstream attributions. Rendering and exact material mapping require live verification. Tuning and audio are illustrative.
+
+## Additional M models (CC BY 4.0)
+- BMW M2 2023 — RES1N, https://skfb.ly/pANwU
+- BMW M3 G80 2025 — Drifter Models, https://skfb.ly/pDFVX
+- BMW M5 F90 — RES1N, https://skfb.ly/pANNF
+Modified derivatives sourced from https://github.com/supercar3d/supercar_3D_asssets/tree/main/basic/bmw (individual license.txt in each folder). Material finishes may be changed interactively. License: https://creativecommons.org/licenses/by/4.0/.

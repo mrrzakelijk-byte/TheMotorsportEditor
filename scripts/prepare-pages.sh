@@ -14,6 +14,9 @@ fetch m4 https://raw.githubusercontent.com/lukaizj/car-mod-saas/main/public/mode
 if [[ ! -f models/m4.glb ]]; then echo '9379539798ba1a3d79ebe52d52469778af6334e8261e834536d5cd4726c720a5  _site/models/m4.glb' | sha256sum -c -; fi
 fetch csl https://raw.githubusercontent.com/AshishB2000/bmw-m4-csl-configurator/main/public/models/car.glb
 fetch e30 https://raw.githubusercontent.com/ahnuchen/auto-atlas/master/public/models/free_bmw_m3_e30.glb
+fetch m2 https://raw.githubusercontent.com/supercar3d/supercar_3D_asssets/main/basic/bmw/m2/m2.glb
+fetch m3 https://raw.githubusercontent.com/supercar3d/supercar_3D_asssets/main/basic/bmw/m3/m3.glb
+fetch m5 https://raw.githubusercontent.com/supercar3d/supercar_3D_asssets/main/basic/bmw/m5/m5.glb
 curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 https://raw.githubusercontent.com/AshishB2000/bmw-m4-csl-configurator/main/public/hdr/studio_small_09_2k.hdr -o _site/environment/studio.hdr
 python3 - <<'PY'
 import json,struct,pathlib
