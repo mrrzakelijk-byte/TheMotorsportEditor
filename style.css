@@ -41,3 +41,5 @@ nav button[aria-selected=true]{border-bottom-width:3px}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #0653b6;outline-offset:3px}
 @media(max-width:1100px){main{grid-template-columns:minmax(0,1fr) 340px}.metrics>div{padding:17px 13px}.stage-label{left:24px}.options{padding-inline:20px}.model-card{padding:13px 8px}}
 @media(max-width:700px){header{height:62px;padding:0 14px}.brand{font-size:10px}.stage{height:440px;min-height:330px}.stage-label{left:20px;top:24px}.stage-label h1{font-size:39px}.metrics>div{padding:14px 8px}.metrics strong{font-size:27px}.metrics label,.metrics span{font-size:9px}.garage{padding:18px 12px}.model-list{grid-template-columns:repeat(2,minmax(0,1fr))}.model-card{padding:14px 8px}.model-code{font-size:23px}.options,.engine-panel,.save-area{padding-inline:20px}.aside-head{padding:22px 20px}nav button{font-size:12px}}
+
+.pick-surface{width:100%;margin:8px 0}.stage.picking #viewHint{background:#0653b6;color:white;padding:8px 12px;opacity:1}.stage.picking .stage-bottom{opacity:1}

@@ -9,7 +9,7 @@ const api=window.studio, el=document.getElementById('viewport'), loader=new GLTF
 const draco=new DRACOLoader();
 draco.setDecoderPath(new URL('./vendor/three/examples/jsm/libs/draco/gltf/',location.href).href);
 loader.setDRACOLoader(draco);
-let renderer,scene,camera,controls,rig,floor,platform,active,desired,seq=0,materials=[],groups={},original=new Map();
+let renderer,scene,camera,controls,rig,floor,platform,active,desired,desiredTarget,pickPart=null,seq=0,materials=[],groups={},original=new Map();
 function init(){
   renderer=new T.WebGLRenderer({antialias:true,alpha:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));
@@ -31,20 +31,43 @@ function init(){
   rig=new T.Group();scene.add(rig);
   const resize=()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.fov=w/h<1?48:33;camera.updateProjectionMatrix();renderer.setSize(w,h,false)};
   new ResizeObserver(resize).observe(el);resize();
-  renderer.setAnimationLoop(()=>{if(desired){camera.position.lerp(desired,.08);if(camera.position.distanceTo(desired)<.02)desired=null}controls.update();renderer.render(scene,camera)});
-  controls.addEventListener('start',()=>desired=null);
+  renderer.setAnimationLoop(()=>{if(desired){camera.position.lerp(desired,.08);if(camera.position.distanceTo(desired)<.02)desired=null}if(desiredTarget){controls.target.lerp(desiredTarget,.1);if(controls.target.distanceTo(desiredTarget)<.012)desiredTarget=null}controls.update();renderer.render(scene,camera)});
+  controls.addEventListener('start',()=>{desired=null;desiredTarget=null});
+  let down;
+  renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+  renderer.domElement.addEventListener('pointerup',e=>{
+    if(!pickPart||!active||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;
+    const rect=renderer.domElement.getBoundingClientRect(),ray=new T.Raycaster();
+    ray.setFromCamera(new T.Vector2((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1),camera);
+    const hit=ray.intersectObject(active,true).find(h=>h.object.isMesh);
+    if(!hit)return;
+    const n=hit.object,m=Array.isArray(n.material)?n.material[hit.face?.materialIndex||0]:n.material,index=materials.indexOf(m);
+    if(index>=0){const part=pickPart;pickPart=null;renderer.domElement.style.cursor='';window.dispatchEvent(new CustomEvent('studio:material',{detail:{part,index}}));api.pickStatus('Material linked: '+(m.name||part),false)}
+  });
 }
 function release(obj){const geometries=new Set(),mats=new Set(),textures=new Set();obj.traverse(n=>{if(n.isMesh){geometries.add(n.geometry);(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>{if(m){mats.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v)}})}});geometries.forEach(g=>g?.dispose());mats.forEach(m=>m.dispose());textures.forEach(t=>{if(![...tyreTextures.values()].includes(t))t.dispose()})}
 function publish(){api.capabilities({ready:true,paint:groups.paint.length>0,rim:groups.rim.length>0,glass:groups.glass.length>0,lights:groups.lights.length>0,tire:groups.tire.length>0,brake:groups.brake.length>0,materials:materials.map((m,i)=>m.name||'Material '+(i+1))})}
 function scan(obj,model){
   materials=[];groups={paint:[],rim:[],glass:[],lights:[],tire:[],brake:[]};original=new Map();
   const found=new Set();
-  obj.traverse(n=>{if(!n.isMesh)return;n.castShadow=true;n.receiveShadow=true;for(const m of (Array.isArray(n.material)?n.material:[n.material])){
+  obj.traverse(n=>{if(!n.isMesh)return;n.castShadow=true;n.receiveShadow=true;
+    const lineage=[n.name,n.parent?.name,n.parent?.parent?.name].filter(Boolean).join(' ').toLowerCase();
+    if(model.id==='csl'&&/object_?4(?:\b|\d|_|\.)|wheels_enkeif|m4xnme_wheels/.test(lineage)){
+      const classify=m=>{if(/object_?4(?:\b|\d|_|\.)/.test(lineage)&&!/silver|rim|disc|brake|caliper/.test(m.name.toLowerCase())){const c=m.clone();c.name='TME_CSL_TYRE';return c}
+        if(/wheels_enkeif|m4xnme_wheels/.test(lineage)&&/silver|rim|wheel/.test(m.name.toLowerCase())){const c=m.clone();c.name='TME_CSL_RIM';return c}return m};
+      n.material=Array.isArray(n.material)?n.material.map(classify):classify(n.material)
+    }
+    for(const m of (Array.isArray(n.material)?n.material:[n.material])){
     if(!m||found.has(m))continue;found.add(m);materials.push(m);
     const mat=(m.name||'').toLowerCase(),name=(mat+' '+(n.name||'')).toLowerCase();
     original.set(m,{color:m.color?.clone(),emissive:m.emissive?.clone(),emissiveIntensity:m.emissiveIntensity,roughness:m.roughness,metalness:m.metalness,normalMap:m.normalMap,normalScale:m.normalScale?.clone(),map:m.map,opacity:m.opacity,transparent:m.transparent});
-    if((/paint|meshesbody\d|body_?col|car.?body|body.?colou?r|exterior.?colou?r|bodywork|(^|[^a-z])(body|primary|shell)([^a-z]|$)/.test(mat)||(!mat&&/body|paint|primary/.test(name)))&&!/glass|window|tire|tyre|rim|brake|carbon|interior|light|black.?out/.test(mat))groups.paint.push(m);
-    else if(/caliper|caliper.?paint|brembo/.test(mat))groups.brake.push(m);
+    if(model.id==='m4'&&mat==='meshesm8rim0011mtl')groups.tire.push(m);
+    else if(model.id==='m4'&&mat==='meshesm8rim1mtl')groups.rim.push(m);
+    else if(model.id==='m4'&&mat==='mesheszx1mtl')groups.paint.push(m);
+    else if(model.id==='csl'&&mat==='tme_csl_tyre')groups.tire.push(m);
+    else if(model.id==='csl'&&mat==='tme_csl_rim')groups.rim.push(m);
+    else if((/paint|meshesbody\d|body_?col|car.?body|body.?colou?r|exterior.?colou?r|bodywork|(^|[^a-z])(body|primary|shell)([^a-z]|$)/.test(mat)||(!mat&&/body|paint|primary/.test(name)))&&!/glass|window|tire|tyre|rim|brake|carbon|interior|light|black.?out/.test(mat))groups.paint.push(m);
+    else if(/calipers?|callipers?|brembo/.test(mat)&&!/badge|logo|disk|disc/.test(mat))groups.brake.push(m);
     else if(/tyre|tire|rubber|pneu|reifen/.test(mat)||(!mat&&/tyre|tire|rubber/.test(name)))groups.tire.push(m);
     else if((/rim|alloy|wheel.?metal|wheel.?color/.test(mat)||/wheel/.test(mat)||(model.id==='csl'&&/silver/.test(mat)&&/wheel/.test(name)))&&!/tire|tyre|rubber|brake|caliper|steer|disc|disk/.test(name))groups.rim.push(m);
     else if(/window|windscreen|windshield|glassclear|glass/.test(mat)&&!/light|lamp|mirror/.test(mat))groups.glass.push(m);
@@ -66,7 +89,7 @@ function apply(s){
   if(!floor)return;const light=s.lighting==='Light';
   floor.material.color.set(light?0xd9dce0:0x1b1c21);platform.material.color.set(light?0xbfc3c8:0x33363c);
   scene.environmentIntensity=light?1.15:.95;renderer.toneMappingExposure=light?1.12:1.04;
-  for(const m of groups.paint||[]){m.color?.set(s.paint);m.roughness=({Metallic:.24,Gloss:.13,Matte:.82,Satin:.48})[s.finish]??.24;m.metalness=s.finish==='Metallic'?.65:.27;if('clearcoat'in m){m.clearcoat=s.finish==='Matte'?.05:.9;m.clearcoatRoughness=s.finish==='Satin'?.4:.13}m.needsUpdate=true}
+  for(const m of groups.paint||[]){m.color?.set(s.paint);m.map=null;m.roughness=({Metallic:.24,Gloss:.13,Matte:.82,Satin:.48})[s.finish]??.24;m.metalness=s.finish==='Metallic'?.65:.27;if('clearcoat'in m){m.clearcoat=s.finish==='Matte'?.05:.9;m.clearcoatRoughness=s.finish==='Satin'?.4:.13}m.needsUpdate=true}
   for(const m of groups.rim||[]){m.color?.set(({Silver:0xaeb6bf,Graphite:0x555c65,Black:0x17191e,Bronze:0xad8b59})[s.rim]||0xaeb6bf);m.roughness=.28;m.metalness=.8;m.needsUpdate=true}
   for(const m of groups.tire||[]){const o=original.get(m);if(o.color&&m.color)m.color.copy(o.color).lerp(new T.Color(s.tire==='Track'?0x141414:s.tire==='Sport'?0x202020:0x303030),.65);m.roughness=({Road:.96,Sport:.8,Track:.62})[s.tire]??.96;m.metalness=0;m.normalMap=tyreNormal(s.tire||'Road');if(m.normalScale)m.normalScale.set(.65,.65);m.needsUpdate=true}
   for(const m of groups.brake||[]){const o=original.get(m);if(s.brake==='Factory'){if(o.color&&m.color)m.color.copy(o.color);m.roughness=o.roughness;m.metalness=o.metalness}else{m.color?.set(({Red:0xb51d27,Blue:0x1354ad,Gold:0xc2a457,Black:0x202225})[s.brake]||0x202225);m.roughness=.28;m.metalness=.45}m.needsUpdate=true}
@@ -74,7 +97,7 @@ function apply(s){
   for(const m of groups.lights||[]){const o=original.get(m);if(m.emissive){if(s.light){m.emissive.set(/tail/.test(m.name.toLowerCase())?0xff1523:0xc9dfff);m.emissiveIntensity=1.8}else if(o.emissive){m.emissive.copy(o.emissive);m.emissiveIntensity=o.emissiveIntensity}m.needsUpdate=true}}
 }
 async function load(m){
-  const token=++seq;api.status('Loading '+m.name+' 3D asset…');api.capabilities({ready:false,paint:false,rim:false,glass:false,lights:false,materials:[]});
+  const token=++seq;pickPart=null;if(renderer)renderer.domElement.style.cursor='';api.status('Loading '+m.name+' 3D asset…');api.capabilities({ready:false,paint:false,rim:false,glass:false,lights:false,materials:[]});
   if(active){rig.remove(active);release(active);active=null}groups={};materials=[];
   const timeout=setTimeout(()=>{if(token===seq&&!active)api.status('3D download is taking longer')},15000);
   const urls=['./models/'+m.id+'.glb',m.url];if(m.id==='m4')urls.push('https://raw.githubusercontent.com/lukaizj/car-mod-saas/main/public/models/bmw-m4.web.glb');
@@ -91,8 +114,9 @@ async function load(m){
 try{
   init();
   window.addEventListener('studio:update',e=>{const {state,model,modelChange}=e.detail;if(modelChange)load(model);apply(state)});
-  window.addEventListener('studio:view',e=>{const v={front:[3.8,1.85,7.1],side:[8,1.9,0],rear:[-3.8,1.85,-7.1],wheel:[3.8,1.05,2.1]}[e.detail];if(v){controls.autoRotate=false;document.getElementById('rotate').setAttribute('aria-pressed','false');desired=new T.Vector3(...v)}});
+  window.addEventListener('studio:view',e=>{const v={front:[3.8,1.85,7.1],side:[8,1.9,0],rear:[-3.8,1.85,-7.1],wheel:[3.6,1.12,2.65]}[e.detail];if(v){controls.autoRotate=false;document.getElementById('rotate').setAttribute('aria-pressed','false');desired=new T.Vector3(...v);desiredTarget=e.detail==='wheel'?new T.Vector3(.85,.42,1.38):new T.Vector3(0,.72,0);controls.minDistance=e.detail==='wheel'?1.5:3.4}});
   window.addEventListener('studio:rotate',e=>controls.autoRotate=e.detail);
-  window.addEventListener('studio:material',e=>{const {part,index}=e.detail||{},m=materials[index];if(m&&Object.hasOwn(groups,part)){for(const old of groups[part]){const o=original.get(old);if(o){if(o.color&&old.color)old.color.copy(o.color);for(const k of ['roughness','metalness','normalMap','opacity','transparent','emissiveIntensity'])if(o[k]!==undefined)old[k]=o[k];if(o.emissive&&old.emissive)old.emissive.copy(o.emissive);if(o.normalScale&&old.normalScale)old.normalScale.copy(o.normalScale);old.needsUpdate=true}}groups[part]=[m];publish();apply(api.get().state)}});
+  window.addEventListener('studio:pick',e=>{pickPart=Object.hasOwn(groups,e.detail)?e.detail:null;renderer.domElement.style.cursor=pickPart?'crosshair':'';controls.autoRotate=false;document.getElementById('rotate').setAttribute('aria-pressed','false');api.pickStatus(pickPart?'Click the '+pickPart+' surface on the car':'Selection cancelled',!!pickPart)});
+  window.addEventListener('studio:material',e=>{const {part,index}=e.detail||{},m=materials[index];if(m&&Object.hasOwn(groups,part)){for(const old of groups[part]){const o=original.get(old);if(o){if(o.color&&old.color)old.color.copy(o.color);for(const k of ['roughness','metalness','normalMap','map','opacity','transparent','emissiveIntensity'])if(o[k]!==undefined)old[k]=o[k];if(o.emissive&&old.emissive)old.emissive.copy(o.emissive);if(o.normalScale&&old.normalScale)old.normalScale.copy(o.normalScale);old.needsUpdate=true}}for(const key of Object.keys(groups))if(key!==part)groups[key]=groups[key].filter(x=>x!==m);groups[part]=[m];publish();apply(api.get().state)}});
   load(api.get().model);apply(api.get().state);
 }catch(err){api.status('WebGL unavailable on this device.');console.info('3D initialization unavailable',err.message)}
