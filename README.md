@@ -25,3 +25,5 @@ Edition V: dark graphite design, clearer model selector, live estimated base pri
 Edition VI: robust indexed-mesh bounds and outlier triangle filtering, wrapper-based centering, viewport-aware camera fitting and reset on model switch; saved input validation, factory reset of material mappings, original tyre textures, and browser smoke checks before deployment.
 
 Edition VII: compact dark cockpit, Barlow typography, live estimate at top and bottom, no outbound navigation in the configurator, local attribution, showroom photo export and indexed geometry normalization. Prices and sounds are simulations; unsupported material operations are not offered as active controls.
+
+Edition VIII: original favicon, virtual country-inspired plates with live 3D bumper placement, text sanitization and saved build support. Full-height desktop workspace, grouped tuning controls and mobile workspace tabs. Actual plate placement is approximate, based on model geometry, not an OEM mounting measurement.

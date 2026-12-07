@@ -98,7 +98,13 @@ function tyreNormal(kind){
   if(kind!=='Track')for(let y=0;y<128;y+=kind==='Road'?20:35){x.strokeStyle='rgb(128,80,240)';x.lineWidth=3;x.beginPath();x.moveTo(0,y);x.lineTo(64,y+12);x.lineTo(128,y);x.stroke()}
   const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(2,6);t.anisotropy=4;tyreTextures.set(kind,t);return t;
 }
-function apply(s){
+let plateGroup=null,plateKey='',plateMeshes=[];
+function clearPlates(){if(!plateGroup)return;for(const n of plateMeshes){n.material.map?.dispose();n.material.dispose();n.geometry.dispose()}plateGroup.removeFromParent();plateGroup=null;plateMeshes=[];plateKey=''}
+function mountPlates(obj,bounds){clearPlates();const size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());plateGroup=new T.Group();plateGroup.name='Virtual show plates';const ray=new T.Raycaster(),dirs=[1,-1];obj.updateMatrixWorld(true);
+for(const sign of dirs){let chosen=null;for(const h of [0.34,.40,.48,.26]){const y=bounds.min.y+size.y*h;ray.set(new T.Vector3(center.x,y,sign>0?bounds.max.z+2:bounds.min.z-2),new T.Vector3(0,0,-sign));const hits=ray.intersectObject(obj,true).filter(v=>v.object.visible);if(hits.length){chosen={y,z:hits[0].point.z};break}}if(!chosen)chosen={y:bounds.min.y+size.y*.36,z:sign>0?bounds.max.z:bounds.min.z};const cvs=document.createElement('canvas');const tex=new T.CanvasTexture(cvs);tex.colorSpace=T.SRGBColorSpace;const mat=new T.MeshBasicMaterial({map:tex,toneMapped:false,side:T.FrontSide});const mesh=new T.Mesh(new T.PlaneGeometry(1,1),mat);mesh.name=sign>0?'Custom front plate':'Custom rear plate';mesh.position.set(center.x,chosen.y,chosen.z+sign*.025);mesh.rotation.y=sign>0?0:Math.PI;mesh.userData={canvas:cvs,rear:sign<0};plateGroup.add(mesh);plateMeshes.push(mesh)}rig.add(plateGroup);plateGroup.visible=false}
+function updatePlates(s){if(!plateGroup)return;plateGroup.visible=!!s.plateEnabled;if(!s.plateEnabled)return;const key=s.plateCountry+'|'+s.plateText;if(key===plateKey)return;plateKey=key;for(const n of plateMeshes){const d=window.PlateStudio.draw(n.userData.canvas,s.plateCountry,s.plateText,n.userData.rear),w=s.plateCountry==='US'?.32:s.plateCountry==='CH'&&!n.userData.rear?.34:.53;n.scale.set(w,w*d.height/d.width,1);n.material.map.needsUpdate=true}}
+window.studio.plateDebug=()=>({count:plateMeshes.length,visible:!!plateGroup?.visible,key:plateKey,positions:plateMeshes.map(n=>n.position.toArray())});
+function apply(s){updatePlates(s);
   if(!floor)return;const light=s.lighting==='Light';
   floor.material.color.set(light?0xc6cbd0:0x15171a);platform.material.color.set(light?0xa9afb5:0x282c30);platform.material.roughness=light?.34:.34;studioWall?.material.color.set(light?0xcfd4d9:0x24272b);lightRings.forEach(r=>r.material.color.set(light?0xe9ebed:0x9babbc));studioAccents.forEach(m=>m.color.set(light?0xb6bac0:0x363b40));
   scene.environmentIntensity=light?1.10:1.30;renderer.toneMappingExposure=light?1.03:1.04;
@@ -111,14 +117,14 @@ function apply(s){
 }
 async function load(m){
   const token=++seq;pickPart=null;if(renderer)renderer.domElement.style.cursor='';api.status('Loading '+m.name+' 3D asset…');api.capabilities({ready:false,paint:false,rim:false,glass:false,lights:false,materials:[]});
-  if(active){rig.remove(active);release(active);active=null}carBounds=null;desired=null;desiredTarget=null;controls.autoRotate=false;document.getElementById('rotate').setAttribute('aria-pressed','false');groups={};materials=[];
+  clearPlates();if(active){rig.remove(active);release(active);active=null}carBounds=null;desired=null;desiredTarget=null;controls.autoRotate=false;document.getElementById('rotate').setAttribute('aria-pressed','false');groups={};materials=[];
   const timeout=setTimeout(()=>{if(token===seq&&!active)api.status('3D download is taking longer')},15000);
   const urls=['./models/'+m.id+'.glb',m.url];if(m.id==='m4')urls.push('https://raw.githubusercontent.com/lukaizj/car-mod-saas/main/public/models/bmw-m4.web.glb');
   for(const url of urls){try{
     const gltf=await loader.loadAsync(url,e=>{if(token===seq&&e.total>0)api.status('Loading '+m.name+' · '+Math.round(e.loaded/e.total*100)+'%')});
     if(token!==seq){release(gltf.scene);clearTimeout(timeout);return}
-    const normalized=normalizeCar(gltf.scene);const obj=normalized.object;obj.userData.modelId=m.id;obj.userData.culled=normalized.culled;obj.userData.actualBounds=normalized.bounds;rig.add(obj);active=obj;carBounds=normalized.bounds;setCamera('hero',true);scan(obj,m);apply(api.get().state);console.info('Car normalized',m.id,JSON.stringify(window.studio.debug()));clearTimeout(timeout);api.status('Live 3D · '+m.code+' / '+m.name,true);return;
-  }catch(error){if(token!==seq){clearTimeout(timeout);return}console.info('Model source unavailable:',url,error.message);if(active){rig.remove(active);release(active);active=null}}}
+    const normalized=normalizeCar(gltf.scene);const obj=normalized.object;obj.userData.modelId=m.id;obj.userData.culled=normalized.culled;obj.userData.actualBounds=normalized.bounds;rig.add(obj);active=obj;carBounds=normalized.bounds;setCamera('hero',true);scan(obj,m);mountPlates(obj,carBounds);apply(api.get().state);console.info('Car normalized',m.id,JSON.stringify(window.studio.debug()));clearTimeout(timeout);api.status('Live 3D · '+m.code+' / '+m.name,true);return;
+  }catch(error){if(token!==seq){clearTimeout(timeout);return}console.info('Model source unavailable:',url,error.message);clearPlates();if(active){rig.remove(active);release(active);active=null}}}
   clearTimeout(timeout);if(token===seq)api.status('3D model unavailable. Deploy using GitHub Actions to host the models locally.');
 }
 try{

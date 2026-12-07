@@ -13,13 +13,13 @@ try{
   await page.locator('[data-model='+id+']').click();await ready(id);
   await page.locator('[data-tab=Performance]').click();const before=await page.locator('#quickTotal').textContent();await page.locator('[data-key=stage][data-value="1"]').click();assert.notEqual(await page.locator('#quickTotal').textContent(),before);assert.equal(await page.locator('#quickTotal').textContent(),await page.locator('#buildTotal').textContent());
   await page.locator('[data-tab=Exhaust]').click();await page.locator('[data-key=exhaust][data-value=Sport]').click();assert.ok((await page.locator('#audioNote').textContent()).includes('Sport'));
-  await page.locator('[data-tab=Wheels]').click();const tires=page.locator('[data-key=tire][data-value=Track]');if(await tires.isVisible()&&await tires.isEnabled()){await tires.click();assert.equal(await page.locator('[data-tire]').getAttribute('data-tire'),'Track')}
+  await page.locator('[data-tab=Wheels]').click();const tyreTab=page.getByRole('button',{name:'Tyre compound',exact:true});if(await tyreTab.count())await tyreTab.click();const tires=page.locator('[data-key=tire][data-value=Track]');if(await tires.isVisible()&&await tires.isEnabled()){await tires.click();assert.equal(await page.locator('[data-tire]').getAttribute('data-tire'),'Track')}
   await page.locator('[data-view=front]').click();await page.waitForFunction(()=>window.studio.debug().view==='front');
   await page.locator('#reset').click();await ready(id);
  }
  await page.locator('#engine').click();await page.waitForFunction(()=>Number(document.querySelector('#rpmText').textContent.split(' ')[0])>400);await page.locator('#compareAudio').click();assert.equal(await page.locator('#compareAudio').getAttribute('aria-pressed'),'true');await page.locator('#engine').click();
- await page.locator('#save').click();assert.ok(await page.evaluate(()=>!!localStorage.getItem('tme-build')));
+ await page.locator('[data-tab=Plate]').click();await page.locator('#plateCountry').selectOption('TR');await page.locator('#plateText').fill('34 M 240');await page.waitForFunction(()=>window.studio.plateDebug().visible&&window.studio.plateDebug().key==='TR|34 M 240');assert.equal(await page.evaluate(()=>window.studio.plateDebug().count),2);await page.locator('#plateEnabled').uncheck();await page.waitForFunction(()=>!window.studio.plateDebug().visible);await page.locator('#plateEnabled').check();await page.locator('#save').click();assert.ok(await page.evaluate(()=>!!localStorage.getItem('tme-build')));
  assert.equal(await page.locator('a[href^="http"]').count(),0);
- await page.setViewportSize({width:390,height:844});await page.waitForTimeout(600);await ready('m4');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'mobile horizontal overflow');
+ await page.setViewportSize({width:390,height:844});await page.waitForTimeout(600);await ready('m4');assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2&&document.documentElement.scrollHeight<=innerHeight+2),'mobile page overflow');await page.locator('#modeTune').click();assert.ok(await page.locator('#plateText').isVisible());
  assert.deepEqual(errors,[],'Browser runtime errors');console.log('PASS browser controls, prices, six models, mobile');
 }finally{await browser?.close();server.kill()}
