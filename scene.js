@@ -1,0 +1,84 @@
+import * as T from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
+const api=window.studio, el=document.getElementById('viewport'), loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const draco=new DRACOLoader();
+draco.setDecoderPath(new URL('./vendor/three/examples/jsm/libs/draco/gltf/',location.href).href);
+loader.setDRACOLoader(draco);
+let renderer,scene,camera,controls,rig,floor,platform,active,desired,seq=0,materials=[],groups={},original=new Map();
+function init(){
+  renderer=new T.WebGLRenderer({antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));
+  renderer.toneMapping=T.ACESFilmicToneMapping; renderer.toneMappingExposure=1.1;
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+  el.append(renderer.domElement);scene=new T.Scene();
+  camera=new T.PerspectiveCamera(33,1,.05,60);camera.position.set(6.7,2.0,6.5);
+  controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,.72,0);controls.minDistance=3.4;controls.maxDistance=14;controls.maxPolarAngle=Math.PI/2-.035;controls.enablePan=false;controls.autoRotateSpeed=.65;controls.update();
+  const pm=new T.PMREMGenerator(renderer),room=new RoomEnvironment(),base=pm.fromScene(room,.05);
+  scene.environment=base.texture;room.dispose();
+  const hdrUrls=['./environment/studio.hdr','https://raw.githubusercontent.com/AshishB2000/bmw-m4-csl-configurator/main/public/hdr/studio_small_09_2k.hdr'];
+  (async()=>{for(const url of hdrUrls){try{const hdr=await new RGBELoader().loadAsync(url);const target=pm.fromEquirectangular(hdr);hdr.dispose();scene.environment=target.texture;base.dispose();break}catch(e){console.info('Studio HDR unavailable',url)}}pm.dispose()})();
+  scene.add(new T.HemisphereLight(0xf6f7ff,0x7d7e82,1.05));
+  const key=new T.DirectionalLight(0xf4f5ff,2.4);key.position.set(3,7,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.1,far:20});key.shadow.normalBias=.035;scene.add(key);
+  for(const p of [[-5,3,-4],[0,4,-5]]){const light=new T.DirectionalLight(0xdce9ff,1.2);light.position.set(...p);scene.add(light)}
+  floor=new T.Mesh(new T.PlaneGeometry(60,60),new T.MeshStandardMaterial({color:0x1b1c21,roughness:.72,metalness:.22}));floor.rotation.x=-Math.PI/2;floor.position.y=-.17;floor.receiveShadow=true;scene.add(floor);
+  platform=new T.Mesh(new T.CylinderGeometry(3.35,3.45,.14,128),new T.MeshStandardMaterial({color:0x33363c,roughness:.42,metalness:.45}));platform.position.y=-.075;platform.receiveShadow=true;scene.add(platform);
+  const ring=new T.Mesh(new T.TorusGeometry(3.29,.009,8,128),new T.MeshStandardMaterial({color:0x8491a4,metalness:.65,roughness:.32}));ring.rotation.x=-Math.PI/2;ring.position.y=.003;scene.add(ring);
+  rig=new T.Group();scene.add(rig);
+  const resize=()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.fov=w/h<1?48:33;camera.updateProjectionMatrix();renderer.setSize(w,h,false)};
+  new ResizeObserver(resize).observe(el);resize();
+  renderer.setAnimationLoop(()=>{if(desired){camera.position.lerp(desired,.08);if(camera.position.distanceTo(desired)<.02)desired=null}controls.update();renderer.render(scene,camera)});
+  controls.addEventListener('start',()=>desired=null);
+}
+function release(obj){const geometries=new Set(),mats=new Set(),textures=new Set();obj.traverse(n=>{if(n.isMesh){geometries.add(n.geometry);(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>{if(m){mats.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v)}})}});geometries.forEach(g=>g?.dispose());mats.forEach(m=>m.dispose());textures.forEach(t=>t.dispose())}
+function publish(){api.capabilities({ready:true,paint:groups.paint.length>0,rim:groups.rim.length>0,glass:groups.glass.length>0,lights:groups.lights.length>0,materials:materials.map((m,i)=>m.name||'Material '+(i+1))})}
+function scan(obj,model){
+  materials=[];groups={paint:[],rim:[],glass:[],lights:[]};original=new Map();
+  const found=new Set();
+  obj.traverse(n=>{if(!n.isMesh)return;n.castShadow=true;n.receiveShadow=true;for(const m of (Array.isArray(n.material)?n.material:[n.material])){
+    if(!m||found.has(m))continue;found.add(m);materials.push(m);
+    const mat=(m.name||'').toLowerCase(),name=(mat+' '+(n.name||'')).toLowerCase();
+    original.set(m,{color:m.color?.clone(),emissive:m.emissive?.clone(),emissiveIntensity:m.emissiveIntensity});
+    if((/paint|car.?body|body.?colou?r|exterior.?colou?r|bodywork|(^|[^a-z])(body|primary|shell)([^a-z]|$)/.test(mat)||(!mat&&/body|paint|primary/.test(name)))&&!/glass|window|tire|tyre|rim|brake|carbon|interior|light|black.?out/.test(mat))groups.paint.push(m);
+    else if((/rim|alloy|wheel.?metal|wheel.?color/.test(mat)||/wheel/.test(mat)||(model.id==='csl'&&/silver/.test(mat)&&/wheel/.test(name)))&&!/tire|tyre|rubber|brake|caliper|steer|disc|disk/.test(name))groups.rim.push(m);
+    else if(/window|windscreen|windshield|glassclear|glass/.test(mat)&&!/light|lamp|mirror/.test(mat))groups.glass.push(m);
+    else if(/head.?light|head.?lamp|tail.?light|light.?emiss|drl/.test(name)&&!/glass|lens|housing|plastic/.test(mat))groups.lights.push(m);
+  }});
+  publish();
+}
+function apply(s){
+  if(!floor)return;const light=s.lighting==='Light';
+  floor.material.color.set(light?0xd9dce0:0x1b1c21);platform.material.color.set(light?0xbfc3c8:0x33363c);
+  scene.environmentIntensity=light?1.15:.95;renderer.toneMappingExposure=light?1.12:1.04;
+  for(const m of groups.paint||[]){m.color?.set(s.paint);m.roughness=({Metallic:.24,Gloss:.13,Matte:.82,Satin:.48})[s.finish]??.24;m.metalness=s.finish==='Metallic'?.65:.27;if('clearcoat'in m){m.clearcoat=s.finish==='Matte'?.05:.9;m.clearcoatRoughness=s.finish==='Satin'?.4:.13}m.needsUpdate=true}
+  for(const m of groups.rim||[]){m.color?.set(({Silver:0xaeb6bf,Graphite:0x555c65,Black:0x17191e,Bronze:0xad8b59})[s.rim]||0xaeb6bf);m.roughness=.28;m.metalness=.8;m.needsUpdate=true}
+  for(const m of groups.glass||[]){const o=original.get(m);if(o.color&&m.color)m.color.copy(o.color).multiplyScalar(1-s.tint*.007);m.needsUpdate=true}
+  for(const m of groups.lights||[]){const o=original.get(m);if(m.emissive){if(s.light){m.emissive.set(/tail/.test(m.name.toLowerCase())?0xff1523:0xc9dfff);m.emissiveIntensity=1.8}else if(o.emissive){m.emissive.copy(o.emissive);m.emissiveIntensity=o.emissiveIntensity}m.needsUpdate=true}}
+}
+async function load(m){
+  const token=++seq;api.status('Loading '+m.name+' 3D asset…');api.capabilities({ready:false,paint:false,rim:false,glass:false,lights:false,materials:[]});
+  if(active){rig.remove(active);release(active);active=null}groups={};materials=[];
+  const timeout=setTimeout(()=>{if(token===seq&&!active)api.status('3D download is taking longer')},15000);
+  const urls=['./models/'+m.id+'.glb',m.url];if(m.id==='m4')urls.push('https://raw.githubusercontent.com/lukaizj/car-mod-saas/main/public/models/bmw-m4.web.glb');
+  for(const url of urls){try{
+    const gltf=await loader.loadAsync(url,e=>{if(token===seq&&e.total>0)api.status('Loading '+m.name+' · '+Math.round(e.loaded/e.total*100)+'%')});
+    if(token!==seq){release(gltf.scene);clearTimeout(timeout);return}
+    const obj=gltf.scene;obj.updateMatrixWorld(true);let b=new T.Box3().setFromObject(obj),size=b.getSize(new T.Vector3());
+    if(size.x>size.z*1.35){obj.rotation.y=Math.PI/2;obj.updateMatrixWorld(true);b=new T.Box3().setFromObject(obj);size=b.getSize(new T.Vector3())}
+    if(!Number.isFinite(size.z)||Math.max(size.x,size.y,size.z)<.01)throw Error('Empty model');
+    obj.scale.multiplyScalar(4.7/Math.max(size.x,size.z));obj.updateMatrixWorld(true);b=new T.Box3().setFromObject(obj);const center=b.getCenter(new T.Vector3());obj.position.x-=center.x;obj.position.y-=b.min.y-.012;obj.position.z-=center.z;rig.add(obj);active=obj;scan(obj,m);apply(api.get().state);clearTimeout(timeout);api.status('Live 3D · '+m.code+' / '+m.name,true);return;
+  }catch(error){if(token!==seq){clearTimeout(timeout);return}console.info('Model source unavailable:',url,error.message);if(active){rig.remove(active);release(active);active=null}}}
+  clearTimeout(timeout);if(token===seq)api.status('3D model unavailable. Deploy using GitHub Actions to host the models locally.');
+}
+try{
+  init();
+  window.addEventListener('studio:update',e=>{const {state,model,modelChange}=e.detail;if(modelChange)load(model);apply(state)});
+  window.addEventListener('studio:view',e=>{const v={front:[3.8,1.85,7.1],side:[8,1.9,0],rear:[-3.8,1.85,-7.1]}[e.detail];if(v){controls.autoRotate=false;document.getElementById('rotate').setAttribute('aria-pressed','false');desired=new T.Vector3(...v)}});
+  window.addEventListener('studio:rotate',e=>controls.autoRotate=e.detail);
+  window.addEventListener('studio:material',e=>{const m=materials[e.detail];if(m){groups.paint=[m];publish();apply(api.get().state)}});
+  load(api.get().model);apply(api.get().state);
+}catch(err){api.status('WebGL unavailable on this device.');console.info('3D initialization unavailable',err.message)}

@@ -1,0 +1,14 @@
+# TheMotorsportEditor
+
+Independent BMW M configurator. No local setup or account tokens needed.
+
+## Publish
+1. Open Settings → Pages → Source and choose **GitHub Actions**.
+2. Open Actions → Publish Motorsport Studio → Run workflow (main).
+3. When successful, open the GitHub Pages deployment link.
+
+The runner downloads Three.js 0.169.0 and the actual GLB assets and a studio HDRI. It checks GLB format/meshes and the published M4 checksum, then hosts the assets with the website. It stops on invalid or missing downloads. The browser has remote fallbacks but the recommended deployment uses local assets.
+
+Paint, rim colour, tint and lights depend on detected materials. Tyre selection is a build-sheet option. Tuning stats/dyno and audio are illustrative simulations. No swappable body kits or authentic recordings. See LICENSES.md. Independent, unofficial project.
+
+The live 3D rendering and deployment have not yet been verified. GitHub Actions logs provide diagnostics.
