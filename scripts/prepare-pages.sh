@@ -13,7 +13,7 @@ fetch() { local name="$1" url="$2"; if [[ -f "models/$name.glb" ]]; then cp "mod
 fetch m4 https://raw.githubusercontent.com/lukaizj/car-mod-saas/main/public/models/bmw-m4.optimized.glb
 if [[ ! -f models/m4.glb ]]; then echo '9379539798ba1a3d79ebe52d52469778af6334e8261e834536d5cd4726c720a5  _site/models/m4.glb' | sha256sum -c -; fi
 fetch csl https://raw.githubusercontent.com/AshishB2000/bmw-m4-csl-configurator/main/public/models/car.glb
-fetch e30 https://raw.githubusercontent.com/ahnuchen/auto-atlas/main/public/models/free_bmw_m3_e30.glb
+fetch e30 https://raw.githubusercontent.com/ahnuchen/auto-atlas/master/public/models/free_bmw_m3_e30.glb
 curl --fail --location --retry 3 --connect-timeout 20 --max-time 180 https://raw.githubusercontent.com/AshishB2000/bmw-m4-csl-configurator/main/public/hdr/studio_small_09_2k.hdr -o _site/environment/studio.hdr
 python3 - <<'PY'
 import json,struct,pathlib
