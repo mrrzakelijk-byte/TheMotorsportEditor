@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 rm -rf _site
 mkdir -p _site/models _site/vendor/three _site/environment _site/fonts _site/audio
-cp index.html app.js scene.js engine-audio.js pricing.js style.css LICENSES.md .nojekyll _site/
+cp index.html app.js scene.js car-layout.js engine-audio.js pricing.js style.css LICENSES.md .nojekyll _site/
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 npm pack three@0.169.0 --pack-destination "$work" >/dev/null
@@ -50,3 +50,5 @@ const s={paint:m.color,finish:'Metallic',rim:'Silver',tire:'Road',brake:'Factory
 assert.equal(p.estimate(m,s).total,80000);assert.equal(p.estimate(m,{...s,stage:2,exhaust:'Sport',tire:'Track'}).mods,6200);assert.equal(p.estimate(m,{...s,tire:'Track'},{tire:false}).mods,0);assert.equal(p.estimate({id:'m5',color:m.color},s).base,60000);
 console.log('Build budget checks passed');
 JS
+
+node --input-type=module --check < _site/car-layout.js

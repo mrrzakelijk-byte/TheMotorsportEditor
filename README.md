@@ -21,3 +21,5 @@ The material picker can also select a surface directly in the 3D viewport. Share
 Edition IV: full-width model selector, architectural studio, Source Sans 3, family-specific combustion pulse synthesis with tuning/valve/exhaust changes and factory comparison. Real S14 recording offered separately if download succeeds. Other recordings linked for reference only. Simulation is not an authentic dyno recording.
 
 Edition V: dark graphite design, clearer model selector, live estimated base price and modification budget. Asking-price references from December 2026 are rounded and not a live valuation; option costs are illustrative. See the price dialog for sources. All six cars and Edition IV audio retained.
+
+Edition VI: robust indexed-mesh bounds and outlier triangle filtering, wrapper-based centering, viewport-aware camera fitting and reset on model switch; saved input validation, factory reset of material mappings, original tyre textures, and browser smoke checks before deployment.
