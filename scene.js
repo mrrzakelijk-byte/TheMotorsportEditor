@@ -9,7 +9,7 @@ const api=window.studio, el=document.getElementById('viewport'), loader=new GLTF
 const draco=new DRACOLoader();
 draco.setDecoderPath(new URL('./vendor/three/examples/jsm/libs/draco/gltf/',location.href).href);
 loader.setDRACOLoader(draco);
-let renderer,scene,camera,controls,rig,floor,platform,active,desired,desiredTarget,studioWall,lightRings=[],pickPart=null,seq=0,materials=[],groups={},original=new Map();
+let renderer,scene,camera,controls,rig,floor,platform,active,desired,desiredTarget,studioWall,lightRings=[],studioAccents=[],pickPart=null,seq=0,materials=[],groups={},original=new Map();
 function init(){
   renderer=new T.WebGLRenderer({antialias:true,alpha:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));
@@ -31,6 +31,13 @@ function init(){
   studioWall=new T.Mesh(new T.CylinderGeometry(17,17,15,96,1,true),new T.MeshStandardMaterial({color:0xbec4cb,roughness:.92,metalness:0,side:T.BackSide}));studioWall.position.y=7.1;scene.add(studioWall);
 const edge=new T.Mesh(new T.CylinderGeometry(3.36,3.38,.035,160),new T.MeshStandardMaterial({color:0x15181c,roughness:.42,metalness:.75}));edge.position.y=-.18;scene.add(edge);
 const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=128;const sc=shadowCanvas.getContext('2d'),gr=sc.createRadialGradient(64,64,10,64,64,64);gr.addColorStop(0,'rgba(0,0,0,.42)');gr.addColorStop(.55,'rgba(0,0,0,.23)');gr.addColorStop(1,'rgba(0,0,0,0)');sc.fillStyle=gr;sc.fillRect(0,0,128,128);const contact=new T.Mesh(new T.PlaneGeometry(3.3,5.6),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false,opacity:.8}));contact.rotation.x=-Math.PI/2;contact.position.y=.005;scene.add(contact);
+// Architectural seams and overhead white studio strips, not neon.
+const seamMat=new T.MeshBasicMaterial({color:0x363a40,transparent:true,opacity:.8});
+for(let i=0;i<20;i++){const angle=i*Math.PI/10,bar=new T.Mesh(new T.BoxGeometry(.035,7,.035),seamMat);bar.position.set(Math.sin(angle)*16.88,3.2,Math.cos(angle)*16.88);scene.add(bar)}studioAccents.push(seamMat);
+const bandMat=new T.MeshBasicMaterial({color:0x383e47});
+for(const y of [.23,3.7]){const band=new T.Mesh(new T.TorusGeometry(16.85,.022,6,128),bandMat);band.rotation.x=Math.PI/2;band.position.y=y;scene.add(band)}studioAccents.push(bandMat);
+const glow=new T.MeshBasicMaterial({color:0xbfcbd4});
+for(let j=0;j<6;j++){const strip=new T.Mesh(new T.BoxGeometry(.12,.025,5.5),glow);strip.position.set((j-2.5)*.8,5.5,0);scene.add(strip)}
 rig=new T.Group();scene.add(rig);
   const resize=()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.fov=w/h<1?48:33;camera.updateProjectionMatrix();renderer.setSize(w,h,false)};
   new ResizeObserver(resize).observe(el);resize();
@@ -90,8 +97,8 @@ function tyreNormal(kind){
 }
 function apply(s){
   if(!floor)return;const light=s.lighting==='Light';
-  floor.material.color.set(light?0xc6cbd0:0x171b21);platform.material.color.set(light?0xa9afb5:0x343b44);platform.material.roughness=light?.34:.27;studioWall?.material.color.set(light?0xcfd4d9:0x1d222a);lightRings.forEach(r=>r.material.color.set(light?0xe9ebed:0x9babbc));
-  scene.environmentIntensity=light?1.10:1.30;renderer.toneMappingExposure=light?1.03:.91;
+  floor.material.color.set(light?0xc6cbd0:0x15171a);platform.material.color.set(light?0xa9afb5:0x282c30);platform.material.roughness=light?.34:.34;studioWall?.material.color.set(light?0xcfd4d9:0x24272b);lightRings.forEach(r=>r.material.color.set(light?0xe9ebed:0x9babbc));studioAccents.forEach(m=>m.color.set(light?0xb6bac0:0x363b40));
+  scene.environmentIntensity=light?1.10:1.30;renderer.toneMappingExposure=light?1.03:1.04;
   for(const m of groups.paint||[]){m.color?.set(s.paint);m.map=null;m.roughness=({Metallic:.24,Gloss:.13,Matte:.82,Satin:.48})[s.finish]??.24;m.metalness=s.finish==='Metallic'?.65:.27;if('clearcoat'in m){m.clearcoat=s.finish==='Matte'?.05:.9;m.clearcoatRoughness=s.finish==='Satin'?.4:.13}m.needsUpdate=true}
   for(const m of groups.rim||[]){m.color?.set(({Silver:0xaeb6bf,Graphite:0x555c65,Black:0x17191e,Bronze:0xad8b59})[s.rim]||0xaeb6bf);m.roughness=.28;m.metalness=.8;m.needsUpdate=true}
   for(const m of groups.tire||[]){const o=original.get(m);if(o.color&&m.color)m.color.copy(o.color).lerp(new T.Color(s.tire==='Track'?0x141414:s.tire==='Sport'?0x202020:0x303030),.65);m.roughness=({Road:.96,Sport:.8,Track:.62})[s.tire]??.96;m.metalness=0;m.normalMap=tyreNormal(s.tire||'Road');if(m.normalScale)m.normalScale.set(.65,.65);m.needsUpdate=true}

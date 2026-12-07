@@ -19,3 +19,5 @@ Six model choices. Tyre tread/compound and caliper finishes are material-level v
 The material picker can also select a surface directly in the 3D viewport. Shared or combined materials may affect multiple parts. The M4's known tyre/body/rim material IDs are explicitly mapped.
 
 Edition IV: full-width model selector, architectural studio, Source Sans 3, family-specific combustion pulse synthesis with tuning/valve/exhaust changes and factory comparison. Real S14 recording offered separately if download succeeds. Other recordings linked for reference only. Simulation is not an authentic dyno recording.
+
+Edition V: dark graphite design, clearer model selector, live estimated base price and modification budget. Asking-price references from December 2026 are rounded and not a live valuation; option costs are illustrative. See the price dialog for sources. All six cars and Edition IV audio retained.
